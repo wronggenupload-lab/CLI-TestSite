@@ -22,6 +22,8 @@ export interface CommandRegistry {
 export interface ParsedCommand {
   command: string;
   args: string[];
+  quoted: boolean;
+  unclosedQuote: boolean;
 }
 
 export interface BrowserState {

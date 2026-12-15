@@ -1,4 +1,4 @@
-/* Terminal component styles */
+/* Minimal custom CLI — solid black, monospace, no visible input box */
 
 .terminal {
   display: flex;
@@ -8,152 +8,111 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  background: #0a0a0a;
-  color: #d4d4d4;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    'Liberation Mono', 'Courier New', monospace;
+  background: #000000;
+  color: #e0e0e0;
+  font-family: 'IBM VGA8', 'Px437 IBM VGA8', 'Courier New', monospace;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.4;
   overflow: hidden;
 }
 
 .terminal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 16px;
-  background: #161616;
-  border-bottom: 1px solid #2a2a2a;
+  padding: 8px 12px;
+  background: #000000;
   flex-shrink: 0;
 }
 
 .terminal-title {
-  color: #88c0d0;
+  color: #e0e0e0;
   font-size: 14px;
-  font-weight: bold;
-  letter-spacing: 0.05em;
-}
-
-.terminal-version {
-  color: #5e5e5e;
-  font-size: 12px;
+  font-weight: normal;
 }
 
 .terminal-body {
   flex: 1;
   overflow: auto;
-  padding: 16px;
+  padding: 12px;
   box-sizing: border-box;
-  background: #0a0a0a;
+  background: #000000;
 }
 
 .terminal-output {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-.terminal-scroll-spacer {
-  flex-shrink: 0;
-  height: 1px;
+  gap: 2px;
 }
 
 .terminal-entry {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
   white-space: pre-wrap;
   word-break: break-all;
 }
 
 .terminal-prompt {
-  color: #88c0d0;
+  color: #e0e0e0;
   flex-shrink: 0;
   user-select: none;
 }
 
 .terminal-output-command {
-  color: #88c0d0;
+  color: #e0e0e0;
 }
 
 .terminal-output-output {
-  color: #d4d4d4;
+  color: #f0f0f0;
 }
 
 .terminal-output-error {
-  color: #f48771;
+  color: #ff5555;
 }
 
 .terminal-output-info {
-  color: #a3be8c;
+  color: #e0e0e0;
 }
 
-.terminal-input-wrapper {
+.terminal-input-line {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 16px;
-  background: #161616;
-  border-top: 1px solid #2a2a2a;
+  align-items: baseline;
+  gap: 2px;
+  padding: 8px 12px;
+  background: #000000;
   flex-shrink: 0;
 }
 
 .terminal-prompt-inline {
-  color: #88c0d0;
+  color: #e0e0e0;
   flex-shrink: 0;
   user-select: none;
 }
 
-.terminal-input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  color: #d4d4d4;
-  font-family: inherit;
-  font-size: inherit;
-  outline: none;
-  margin: 0;
-  padding: 0;
-}
-
-.terminal-input::placeholder {
-  color: #4c4c4c;
+.terminal-typed {
+  color: inherit;
+  white-space: pre-wrap;
 }
 
 .terminal-cursor {
-  color: #88c0d0;
-  font-weight: bold;
-  animation: blink 1s step-end infinite;
+  color: inherit;
+  font-weight: normal;
+  display: inline-block;
+  animation: cmd-blink 1s step-end infinite;
   flex-shrink: 0;
   margin-top: 1px;
 }
 
-@keyframes blink {
+@keyframes cmd-blink {
   0%,
   49% {
-    opacity: 1;
+    visibility: visible;
   }
   50%,
   100% {
-    opacity: 0;
+    visibility: hidden;
   }
 }
 
-/* Responsive adjustments */
-@media (max-width: 640px) {
-  .terminal {
-    font-size: 13px;
-  }
-
-  .terminal-header {
-    padding: 6px 12px;
-  }
-
-  .terminal-body {
-    padding: 12px;
-  }
-
-  .terminal-input-wrapper {
-    padding: 10px 12px;
+@media (prefers-reduced-motion: reduce) {
+  .terminal-cursor {
+    animation: none;
+    visibility: visible;
   }
 }

@@ -119,6 +119,14 @@ const refreshHandler: CommandDefinition = {
   minArgs: 0,
 };
 
+const sayHandler: CommandDefinition = {
+  handler: (args) => {
+    return args.join(' ');
+  },
+  description: 'Print a message to the terminal',
+  minArgs: 0,
+};
+
 // ┌─────────────────────────────────────────────────────────────────────────┐
 // │ Command Registration                                                    │
 // └─────────────────────────────────────────────────────────────────────────┘
@@ -133,6 +141,7 @@ export function registerAllCommands(): void {
   registerCommand('back', backHandler);
   registerCommand('forward', forwardHandler);
   registerCommand('refresh', refreshHandler);
+  registerCommand('say', sayHandler);
 }
 
 export { executeCommand, listCommands, commandCount };

@@ -12,18 +12,20 @@ import type { ParsedCommand } from '../types/terminal';
 export function parseCommand(input: string): ParsedCommand {
   const trimmed = input.trim();
   if (!trimmed) {
-    return { command: '', args: [] };
+    return { command: '', args: [], quoted: false, unclosedQuote: false };
   }
 
   const args: string[] = [];
   let current = '';
   let inQuotes = false;
+  let hasQuotes = false;
   let i = 0;
 
   while (i < trimmed.length) {
     const char = trimmed[i];
 
     if (char === '"') {
+      hasQuotes = true;
       if (inQuotes) {
         inQuotes = false;
       } else {
@@ -51,11 +53,13 @@ export function parseCommand(input: string): ParsedCommand {
   }
 
   if (args.length === 0) {
-    return { command: '', args: [] };
+    return { command: '', args: [], quoted: hasQuotes, unclosedQuote: inQuotes };
   }
 
   return {
     command: args[0].toLowerCase(),
     args: args.slice(1),
+    quoted: hasQuotes,
+    unclosedQuote: inQuotes,
   };
 }

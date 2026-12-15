@@ -41,7 +41,8 @@ export async function executeCommand(
 ): Promise<string> {
   const def = getCommand(name);
   if (!def) {
-    throw new Error(`Unknown command: ${name}`);
+    const fullInput = args.length > 0 ? `${name} ${args.join(' ')}` : name;
+    throw new Error(`Unknown command: ${fullInput}`);
   }
   return def.handler(args);
 }

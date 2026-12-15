@@ -1,24 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  TerminalOutput,
-  OutputType,
-  BrowserState,
-} from '../types/terminal';
+import { useCallback, useEffect, useState } from 'react';
+import type { TerminalOutput, OutputType, BrowserState } from '../types/terminal';
 import { parseCommand } from '../commands/commandParser';
-import {
-  executeCommand,
-  registerAllCommands,
-} from '../commands/commands';
-import { TerminalOutput as OutputPane } from './TerminalOutput';
-import { TerminalInput } from './TerminalInput';
+import { executeCommand, registerAllCommands } from '../commands/commands';
 
-const PROMPT = '$';
-const MAX_OUTPUT_LINES = 500;
+const PROMPT = 'web-guest:>';
 
-function createOutput(
-  type: OutputType,
-  text: string,
-): TerminalOutput {
+function createOutput(type: OutputType, text: string): TerminalOutput {
   return {
     id: crypto.randomUUID(),
     type,
@@ -28,74 +15,27 @@ function createOutput(
 }
 
 export function Terminal() {
-  const [outputs, setOutputs] = useState<TerminalOutput[]>([
-    createOutput('info', 'CLI-TestSite Terminal v0.1.0'),
-    createOutput('info', 'Type "help" for available commands.'),
-  ]);
+  const [outputs, setOutputs] = useState<TerminalOutput[]>([]);
   const [inputValue, setInputValue] = useState('');
-  const [commandHistory, setCommandHistory] = useState<string[]>([]);
-  const historyIndexRef = useRef<number | null>(null);
+  const [cursorPosition, setCursorPosition] = useState(0);
   const [browserState] = useState<BrowserState>({
     currentUrl: null,
     navigationHistory: [],
   });
-  const outputsEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   // Register all commands on mount
   useEffect(() => {
     registerAllCommands();
   }, []);
 
-  // Auto-scroll to bottom when outputs change
-  useEffect(() => {
-    outputsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [outputs]);
-
-  // Restore input focus after state updates
-  useEffect(() => {
-    inputRef.current?.focus();
-  });
-
-  const addOutput = useCallback(
-    (type: OutputType, text: string) => {
-      setOutputs((prev) => {
-        const next = [...prev, createOutput(type, text)];
-        if (next.length > MAX_OUTPUT_LINES) {
-          return next.slice(next.length - MAX_OUTPUT_LINES);
-        }
-        return next;
-      });
-    },
-    [],
-  );
-
-  const addCommandOutput = useCallback(
-    (command: string, result: string) => {
-      // Display the command with prompt
-      setOutputs((prev) => {
-        const next = [...prev, createOutput('command', `${PROMPT} ${command}`)];
-        if (next.length > MAX_OUTPUT_LINES) {
-          return next.slice(next.length - MAX_OUTPUT_LINES);
-        }
-        return next;
-      });
-      // Display the result if non-empty
-      if (result.trim().length > 0) {
-        addOutput('output', result);
-      }
-    },
-    [addOutput],
-  );
-
-  const handleCommandSubmit = useCallback(
-    async (rawInput: string) => {
+  const submitCommand = useCallback(
+    (rawInput: string) => {
       if (!rawInput) {
         return;
       }
 
       setInputValue('');
-      historyIndexRef.current = null;
+      setCursorPosition(0);
 
       const parsed = parseCommand(rawInput);
 
@@ -103,29 +43,24 @@ export function Terminal() {
         return;
       }
 
-      // Add to command history (avoid duplicates)
-      setCommandHistory((prev) => {
-        if (prev.includes(rawInput)) {
-          return prev;
-        }
-        return [...prev, rawInput];
-      });
-
-      // Handle clear specially (client-side only)
       if (parsed.command === 'clear') {
-        setOutputs([
-          createOutput('info', 'Terminal cleared. Type "help" for commands.'),
-        ]);
+        setOutputs([]);
         return;
       }
 
-      // Display the command
-      addCommandOutput(rawInput, '');
+      if (parsed.command === 'say') {
+        if (!parsed.quoted || parsed.unclosedQuote) {
+          setOutputs((prev) => [
+            ...prev,
+            createOutput('output', 'Usage: say "message"'),
+          ]);
+          return;
+        }
+      }
 
-      try {
-        const result = await executeCommand(parsed.command, parsed.args);
+      setOutputs((prev) => [...prev, createOutput('command', rawInput)]);
 
-        // Special handling for history command - inject navigation history
+      executeCommand(parsed.command, parsed.args).then((result) => {
         let displayResult = result;
         if (parsed.command === 'history') {
           const { navigationHistory } = browserState;
@@ -140,69 +75,142 @@ export function Terminal() {
         }
 
         if (result === '__CLEAR__') {
-          // Handled above, but just in case
           return;
         }
 
-        addOutput('output', displayResult);
-      } catch (error) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : 'An unknown error occurred.';
-        addOutput('error', message);
-      }
+        setOutputs((prev) => [...prev, createOutput('output', displayResult)]);
+      }).catch((error) => {
+        setOutputs((prev) => [
+          ...prev,
+          createOutput(
+            'error',
+            error instanceof Error ? error.message : 'An unknown error occurred.',
+          ),
+        ]);
+      });
     },
-    [browserState, addCommandOutput, addOutput],
+    [browserState],
   );
 
-  const handleHistoryNavigate = useCallback(
-    (direction: 'up' | 'down') => {
-      if (commandHistory.length === 0) {
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      // Never interfere with Alt / Ctrl / Meta combinations
+      if (event.altKey || event.ctrlKey || event.metaKey) {
         return;
       }
 
-      const prev = historyIndexRef.current;
-        let newIndex: number | null;
+      // Only process while the window is focused
+      if (!document.hasFocus()) {
+        return;
+      }
 
-        if (prev === null) {
-          newIndex = direction === 'up' ? commandHistory.length - 1 : null;
-        } else if (direction === 'up') {
-          newIndex = Math.max(0, prev - 1);
-        } else {
-          if (prev + 1 >= commandHistory.length) {
-            newIndex = null;
-          } else {
-            newIndex = prev + 1;
+      switch (event.key) {
+        case 'Enter':
+          event.preventDefault();
+          submitCommand(inputValue);
+          break;
+
+        case 'Backspace':
+          event.preventDefault();
+          if (cursorPosition > 0) {
+            setInputValue(
+              inputValue.slice(0, cursorPosition - 1) +
+                inputValue.slice(cursorPosition),
+            );
+            setCursorPosition(cursorPosition - 1);
           }
-        }
+          break;
 
-        if (newIndex !== null && newIndex !== prev) {
-          setInputValue(commandHistory[newIndex] ?? '');
-        }
+        case 'Delete':
+          event.preventDefault();
+          if (cursorPosition < inputValue.length) {
+            setInputValue(
+              inputValue.slice(0, cursorPosition) +
+                inputValue.slice(cursorPosition + 1),
+            );
+          }
+          break;
 
-        historyIndexRef.current = newIndex;
+        case 'ArrowLeft':
+          event.preventDefault();
+          setCursorPosition((prev) => Math.max(0, prev - 1));
+          break;
+
+        case 'ArrowRight':
+          event.preventDefault();
+          setCursorPosition((prev) => Math.min(inputValue.length, prev + 1));
+          break;
+
+        case 'Home':
+          event.preventDefault();
+          setCursorPosition(0);
+          break;
+
+        case 'End':
+          event.preventDefault();
+          setCursorPosition(inputValue.length);
+          break;
+
+        case 'Escape':
+          event.preventDefault();
+          setInputValue('');
+          setCursorPosition(0);
+          break;
+
+        default:
+          if (event.key.length === 1) {
+            event.preventDefault();
+            setInputValue(
+              inputValue.slice(0, cursorPosition) +
+                event.key +
+                inputValue.slice(cursorPosition),
+            );
+            setCursorPosition(cursorPosition + 1);
+          }
+          break;
+      }
     },
-    [commandHistory],
+    [inputValue, cursorPosition, submitCommand],
   );
+
+  // Centralized keyboard listener — cleaned up on unmount
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [handleKeyDown]);
 
   return (
     <div className="terminal">
       <div className="terminal-header">
-        <span className="terminal-title">CLI-TestSite</span>
-        <span className="terminal-version">v0.1.0</span>
+        <span className="terminal-title">CLI-Web v0.1</span>
       </div>
       <div className="terminal-body">
-        <OutputPane outputs={outputs} />
-        <div ref={outputsEndRef} />
+        <div className="terminal-output">
+          {outputs.map((entry) => (
+            <div
+              key={entry.id}
+              className={`terminal-entry ${entry.type}`}
+            >
+              {entry.type === 'command' && (
+                <span className="terminal-prompt">{PROMPT}</span>
+              )}
+              {entry.text}
+            </div>
+          ))}
+        </div>
       </div>
-      <TerminalInput
-        value={inputValue}
-        onChange={(e) => setInputValue(e.target.value)}
-        onSubmit={handleCommandSubmit}
-        onHistoryNavigate={handleHistoryNavigate}
-        autoFocus
-      />
+      <div className="terminal-input-line">
+        <span className="terminal-prompt-inline">{PROMPT}</span>
+        <span className="terminal-typed-before">
+          {inputValue.slice(0, cursorPosition)}
+        </span>
+        <span className="terminal-cursor">█</span>
+        <span className="terminal-typed-after">
+          {inputValue.slice(cursorPosition)}
+        </span>
+      </div>
     </div>
   );
 }
